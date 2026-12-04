@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Never Give Up | ImThienz</title>
+    <link rel="apple-touch-icon" href="public/img/logotron.png">
+    <link rel="shortcut icon" type="image/x-icon" href="public/img/logotron.png">
+    <link rel="stylesheet" href="public/css/bootstrap.min.css">
+    <link rel="stylesheet" href="public/css/main.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: 'Poppins', sans-serif;
+        }
+
+        .auth-main {
+            display: grid;
+            min-height: 70vh;
+            place-items: center;
+            padding: 32px 16px;
+        }
+
+        .auth-card {
+            width: min(100%, 440px);
+            padding: 32px;
+            border: 1px solid rgba(255, 255, 255, .6);
+            border-radius: 20px;
+            background: rgba(255, 255, 255, .94);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, .12);
+        }
+
+        .auth-card h1 {
+            margin-bottom: 12px;
+            color: #2c3e50;
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .auth-card p {
+            margin-bottom: 20px;
+            color: #5b6570;
+        }
+
+        .auth-card label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .auth-card input {
+            width: 100%;
+            min-height: 48px;
+            margin-bottom: 14px;
+            padding: 10px 12px;
+            border: 1px solid #adb5bd;
+            border-radius: 8px;
+        }
+
+        .auth-card button {
+            width: 100%;
+            min-height: 48px;
+            border: 0;
+            border-radius: 8px;
+            background: #2c3e50;
+            color: white;
+            font-weight: 600;
+        }
+
+        .auth-card button:disabled {
+            cursor: wait;
+            opacity: .7;
+        }
+
+        #unlock-status {
+            min-height: 24px;
+            margin: 14px 0 0;
+            color: #a61b1b;
+            overflow-wrap: anywhere;
+        }
+
+        #encrypted-file-count {
+            margin: 12px 0 0;
+            color: #526170;
+            font-size: .9rem;
+        }
+
+        #protected-content[hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 576px) {
+            .auth-card {
+                padding: 24px 20px;
+            }
+        }
+    </style>
+    <script>
+        function includeHTML() {
+            document.querySelectorAll('[include-html]').forEach(function (element) {
+                var file = element.getAttribute('include-html');
+                var basePath = element.getAttribute('data-basepath');
+                var request = new XMLHttpRequest();
+
+                if (basePath) file = basePath + file;
+                request.onreadystatechange = function () {
+                    if (request.readyState !== 4) return;
+                    if (request.status === 200) {
+                        element.innerHTML = request.responseText;
+                        var year = element.querySelector('#copyright-year');
+                        if (year) year.textContent = new Date().getFullYear();
+                    } else {
+                        element.textContent = 'Unable to load page content!';
+                    }
+                    element.removeAttribute('include-html');
+                };
+                request.open('GET', file, true);
+                request.send();
+            });
+        }
+    </script>
+</head>
+<body onload="includeHTML()">
+    <div include-html="view/header.html" data-basepath="./"></div>
+
+    <main id="unlock-screen" class="auth-main">
+        <section class="auth-card" aria-labelledby="unlock-title">
+            <h1 id="unlock-title">ADMIN ONLY!</h1>
+            <p>Enter passphrase to unlock content!</p>
+            <form id="unlock-form">
+                <label for="unlock-passphrase">Passphrase</label>
+                <input id="unlock-passphrase" name="passphrase" type="password" autocomplete="current-password" required>
+                <button id="unlock-submit" type="submit">Unlock</button>
+            </form>
+            <p id="unlock-status" role="status" aria-live="polite"></p>
+            <p><i><code>Passphrase can be any string of characters, or number (like my birthday, phone number, passcode, etc...)</code></i></p>
+            <p id="encrypted-file-count" role="status" aria-live="polite">Checking the number of encrypted files...</p>
+            <noscript>JavaScript is required to unlock content.</noscript>
+        </section>
+    </main>
+    <div id="protected-content" hidden></div>
+
+    <div include-html="view/footer.html" data-basepath="./"></div>
+    <script src="public/js/news-1.11.0.min.js"></script>
+    <script src="public/js/news-migrate-1.2.1.min.js"></script>
+    <script src="public/js/bootstrap.bundle.min.js"></script>
+    <script src="public/js/templatemo.js"></script>
+    <script src="public/js/custom.js"></script>  
+
+    <script src="public/js/admin-lock.js"></script>
+
+        <script>
+        // Disclaimer translation functions
+        window.disclaimerTranslations = {
+            en: {
+                disclaimer: "<strong>Disclaimer:</strong> This website is for educational purposes only. I'm not responsible for any damage, data loss, or warranty issues caused by using the tools or methods shared here. Use at your own risk.",
+                title: "Translate to Vietnamese"
+            },
+            vi: {
+                disclaimer: "<strong>Tuyên bố miễn trừ:</strong> Trang web này chỉ dành cho mục đích giáo dục. Tôi không chịu trách nhiệm về bất kỳ thiệt hại, mất dữ liệu hoặc vấn đề bảo hành nào do việc sử dụng các công cụ hoặc phương pháp được chia sẻ ở đây. Sử dụng có rủi ro của riêng bạn.",
+                title: "Dịch sang tiếng Anh"
+            }
+        };
+
+        window.currentDisclaimerLanguage = 'en';
+
+        window.toggleDisclaimerTranslate = function() {
+            const disclaimerText = document.getElementById('disclaimerText');
+            const translateBtn = document.getElementById('translateBtn');
+            
+            if (!disclaimerText || !translateBtn) {
+                console.error('Disclaimer elements not found');
+                return;
+            }
+            
+            // Toggle language
+            window.currentDisclaimerLanguage = window.currentDisclaimerLanguage === 'en' ? 'vi' : 'en';
+            
+            // Update text
+            disclaimerText.innerHTML = window.disclaimerTranslations[window.currentDisclaimerLanguage].disclaimer;
+            
+            // Update button title
+            translateBtn.title = window.disclaimerTranslations[window.currentDisclaimerLanguage].title;
+            
+            // Toggle active class for visual feedback
+            translateBtn.classList.toggle('active', window.currentDisclaimerLanguage === 'vi');
+            
+            // Add smooth transition effect
+            disclaimerText.style.opacity = '0.7';
+            setTimeout(() => {
+                disclaimerText.style.opacity = '1';
+            }, 150);
+        };
+
+        function closeDisclaimer() {
+            const disclaimer = document.getElementById('disclaimerNotification');
+            if (disclaimer) {
+                disclaimer.style.animation = 'slideUp 0.5s ease-out forwards';
+                setTimeout(() => {
+                    disclaimer.style.display = 'none';
+                }, 500);
+            }
+        }
+    </script>
+</body>
+</html>

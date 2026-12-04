@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mã hóa nội dung Admin</title>
+    <style>
+        :root { color-scheme: light; font-family: system-ui, sans-serif; color: #243247; background: #f2f5f9; }
+        body { margin: 0; padding: 32px 16px; }
+        main { max-width: 720px; margin: auto; padding: 28px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px #1c2a3a1c; }
+        h1 { margin-top: 0; }
+        p, li { line-height: 1.6; }
+        label { display: block; margin: 18px 0 6px; font-weight: 650; }
+        input { box-sizing: border-box; width: 100%; padding: 10px; }
+        input[type="file"] { padding: 8px 0; }
+        button { margin-top: 22px; padding: 11px 18px; border: 0; border-radius: 8px; background: #213f60; color: #fff; font-weight: 650; cursor: pointer; }
+        button:disabled { opacity: .65; cursor: wait; }
+        #status { min-height: 24px; overflow-wrap: anywhere; }
+        .warning { padding: 12px; border-left: 4px solid #cc7a00; background: #fff6e8; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Mã hóa nội dung Admin</h1>
+        <p>Công cụ này chạy ngay trong trình duyệt, không gửi tệp hoặc passphrase lên mạng. Hãy mở tệp này từ máy của bạn, chọn bản HTML riêng và thư mục ảnh riêng.</p>
+        <ol>
+            <li>Chọn bản HTML gốc chưa mã hóa, ví dụ <code>admin-utilities.html</code>. Không chọn trang khóa <code>admin.html</code>. Hãy giữ bản gốc trong thư mục <code>.private-admin</code> và không commit.</li>
+            <li>Chọn thư mục chứa ảnh. Ảnh trong phần <code>&lt;main&gt;</code>, CSS nội tuyến và JavaScript nội tuyến sẽ được gộp vào gói để giữ các tương tác.</li>
+            <li>Nhập và xác nhận passphrase mạnh. Không dùng PIN ngắn.</li>
+            <li>Tải gói xuống và đặt vào <code>public/data/</code> với tên <code>.json</code> duy nhất. Trang Admin sẽ tự nhận diện mọi gói hợp lệ trong thư mục sau khi các tệp được publish lên nhánh <code>master</code>; passphrase sẽ được thử lần lượt với từng gói.</li>
+        </ol>
+        <p class="warning">Tệp HTML/ảnh nguồn phải được giữ local và không commit. Dữ liệu trong các commit cũ vẫn có thể truy cập qua lịch sử Git.</p>
+        <form id="encrypt-form">
+            <label for="source-html">Tệp HTML nguồn</label>
+            <input id="source-html" type="file" accept=".html,text/html" required>
+            <label for="asset-directory">Thư mục ảnh nguồn (nếu có)</label>
+            <input id="asset-directory" type="file" accept="image/*" webkitdirectory directory multiple>
+            <label for="passphrase">Passphrase</label>
+            <input id="passphrase" type="password" minlength="6" autocomplete="new-password" required>
+            <label for="confirm-passphrase">Nhập lại passphrase</label>
+            <input id="confirm-passphrase" type="password" minlength="6" autocomplete="new-password" required>
+            <button id="encrypt-button" type="submit">Mã hóa và tải gói</button>
+        </form>
+        <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script>
+        (function () {
+            'use strict';
+
+            var iterations = 600000;
+            var form = document.getElementById('encrypt-form');
+            var sourceInput = document.getElementById('source-html');
+            var assetsInput = document.getElementById('asset-directory');
+            var passwordInput = document.getElementById('passphrase');
+            var confirmInput = document.getElementById('confirm-passphrase');
+            var button = document.getElementById('encrypt-button');
+            var status = document.getElementById('status');
+
+            function toBase64(bytes) {
+                var binary = '';
+                for (var index = 0; index < bytes.length; index += 32768) {
+                    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + 32768));
+                }
+                return window.btoa(binary);
+            }
+
+            function guessMimeType(filename) {
+                var extension = filename.split('.').pop().toLowerCase();
+                var mimeTypes = {
+                    gif: 'image/gif',
+                    jpeg: 'image/jpeg',
+                    jpg: 'image/jpeg',
+                    png: 'image/png',
+                    svg: 'image/svg+xml',
+                    webp: 'image/webp'
+                };
+                return mimeTypes[extension] || 'application/octet-stream';
+            }
+
+            async function readText(file) {
+                try {
+                    return await file.text();
+                } catch (error) {
+                    throw new Error('Trình duyệt không đọc được tệp HTML "' + file.name + '". Hãy chọn lại tệp và không di chuyển hoặc sửa tệp trong lúc mã hóa.');
+                }
+            }
+
+            async function makeEncryptedBundle() {
+                var sourceFile = sourceInput.files[0];
+                var sourceText = await readText(sourceFile);
+                var sourceDocument = new DOMParser().parseFromString(sourceText, 'text/html');
+                var main = sourceDocument.querySelector('main');
+                if (!main) {
+                    throw new Error('Tệp HTML nguồn không có phần <main>.');
+                }
+
+                var availableAssets = Array.prototype.slice.call(assetsInput.files);
+                var assetsByName = new Map();
+                availableAssets.forEach(function (file) {
+                    if (assetsByName.has(file.name)) {
+                        throw new Error('Có nhiều ảnh cùng tên: ' + file.name + '. Hãy đổi tên để tránh nhầm lẫn.');
+                    }
+                    assetsByName.set(file.name, file);
+                });
+
+                var assets = {};
+                var remoteImageCount = 0;
+                for (var image of Array.from(main.querySelectorAll('img[src]'))) {
+                    var src = image.getAttribute('src');
+                    if (/^(?:https?:|data:)/i.test(src)) {
+                        remoteImageCount += 1;
+                        continue;
+                    }
+
+                    var basename = src.split(/[?#]/, 1)[0].split('/').pop();
+                    var file = assetsByName.get(basename);
+                    if (!file) {
+                        throw new Error('Không tìm thấy ảnh "' + basename + '". Hãy chọn thư mục chứa ảnh đó.');
+                    }
+                    var bytes;
+                    try {
+                        bytes = new Uint8Array(await file.arrayBuffer());
+                    } catch (error) {
+                        throw new Error('Trình duyệt không đọc được ảnh "' + file.name + '". Hãy chọn lại thư mục ảnh và không di chuyển hoặc sửa tệp trong lúc mã hóa.');
+                    }
+                    var mime = file.type || guessMimeType(file.name);
+                    assets[src] = { mime: mime, data: toBase64(bytes) };
+                }
+
+                var content = {
+                    html: main.outerHTML,
+                    styles: Array.prototype.map.call(sourceDocument.querySelectorAll('style'), function (style) {
+                        return style.textContent;
+                    }),
+                    scripts: Array.prototype.map.call(sourceDocument.querySelectorAll('script:not([src])'), function (script) {
+                        return script.textContent;
+                    }).filter(function (script) {
+                        return script.trim() !== '';
+                    }),
+                    assets: assets
+                };
+                var salt = window.crypto.getRandomValues(new Uint8Array(16));
+                var iv = window.crypto.getRandomValues(new Uint8Array(12));
+                var keyMaterial = await window.crypto.subtle.importKey(
+                    'raw',
+                    new TextEncoder().encode(passwordInput.value),
+                    'PBKDF2',
+                    false,
+                    ['deriveKey']
+                );
+                var key = await window.crypto.subtle.deriveKey(
+                    { name: 'PBKDF2', salt: salt, iterations: iterations, hash: 'SHA-256' },
+                    keyMaterial,
+                    { name: 'AES-GCM', length: 256 },
+                    false,
+                    ['encrypt']
+                );
+                var ciphertext = await window.crypto.subtle.encrypt(
+                    { name: 'AES-GCM', iv: iv, tagLength: 128 },
+                    key,
+                    new TextEncoder().encode(JSON.stringify(content))
+                );
+
+                return {
+                    version: 1,
+                    ready: true,
+                    kdf: 'PBKDF2-SHA-256',
+                    iterations: iterations,
+                    salt: toBase64(salt),
+                    iv: toBase64(iv),
+                    ciphertext: toBase64(new Uint8Array(ciphertext)),
+                    remoteImageCount: remoteImageCount
+                };
+            }
+
+            form.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                status.textContent = '';
+
+                if (!window.crypto || !window.crypto.subtle) {
+                    status.textContent = 'Web Crypto không khả dụng. Hãy mở công cụ trong trình duyệt hiện đại qua HTTPS hoặc localhost.';
+                    return;
+                }
+                if (passwordInput.value !== confirmInput.value) {
+                    status.textContent = 'Passphrase nhập lại không khớp.';
+                    confirmInput.focus();
+                    return;
+                }
+
+                button.disabled = true;
+                button.textContent = 'Đang mã hóa...';
+                try {
+                    var bundle = await makeEncryptedBundle();
+                    var blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
+                    var url = URL.createObjectURL(blob);
+                    var link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'admin.encrypted.json';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    window.setTimeout(function () {
+                        URL.revokeObjectURL(url);
+                    }, 1000);
+
+                    status.textContent = bundle.remoteImageCount
+                        ? 'Đã mã hóa. Lưu ý: ' + bundle.remoteImageCount + ' ảnh ngoài vẫn được tải từ máy chủ bên ngoài và không nằm trong gói mã hóa.'
+                        : 'Đã mã hóa. Đặt tệp vào public/data/ với tên .json duy nhất rồi publish lên nhánh master; không commit HTML/ảnh nguồn.';
+                } catch (error) {
+                    console.error(error);
+                    status.textContent = error.message || 'Không thể mã hóa nội dung.';
+                } finally {
+                    passwordInput.value = '';
+                    confirmInput.value = '';
+                    button.disabled = false;
+                    button.textContent = 'Mã hóa và tải gói';
+                }
+            });
+        }());
+    </script>
+</body>
+</html>
