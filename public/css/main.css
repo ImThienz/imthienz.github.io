@@ -304,3 +304,16 @@ button:hover {
         transform: scale(1.3);
     }
 }
+
+.scroll-progress {
+    position: fixed;
+    z-index: 2000;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: #40e0d0;
+    pointer-events: none;
+}

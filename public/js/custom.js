@@ -87,3 +87,28 @@
         }
     }, true);
 }());
+
+(function () {
+    function initializeScrollProgress() {
+        var progress = document.createElement('div');
+        progress.className = 'scroll-progress';
+        progress.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(progress);
+
+        function updateProgress() {
+            var maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            var fraction = maxScroll > 0 ? Math.min(window.scrollY / maxScroll, 1) : 0;
+            progress.style.transform = 'scaleX(' + fraction + ')';
+        }
+
+        window.addEventListener('scroll', updateProgress, { passive: true });
+        window.addEventListener('resize', updateProgress);
+        updateProgress();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializeScrollProgress, { once: true });
+    } else {
+        initializeScrollProgress();
+    }
+}());
